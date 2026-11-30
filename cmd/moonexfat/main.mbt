@@ -107,6 +107,12 @@ fn main {
       } else {
         println("timeline: need an image file path")
       }
+    "sigcheck" =>
+      if args.length() >= 3 {
+        sigcheck_cli(args[2])
+      } else {
+        println("sigcheck: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -149,6 +155,8 @@ fn print_usage() -> Unit {
   println("      Capacity statistics and per-directory file totals.")
   println("  moonexfat timeline IMAGE")
   println("      Live + deleted entries ordered by modification time.")
+  println("  moonexfat sigcheck IMAGE")
+  println("      Verify file content against extension magic bytes.")
 }
 
 ///|
@@ -606,6 +614,74 @@ async fn timeline_cli(path : String) -> Unit {
     println("\{fmt_ts(ev.modified, ev.modified_10ms)}  \{size}  \{del}  \{ev.path}")
   }
   println("\{events.length()} event(s)")
+}
+
+///|
+async fn sigcheck_cli(path : String) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let events = vol.timeline() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  let mut matched = 0
+  let mut mismatched = 0
+  let mut unknown = 0
+  let mut unreadable = 0
+  for ev in events {
+    if ev.is_dir {
+      continue
+    }
+    let data : Bytes? = if ev.deleted {
+      try {
+        let e = vol.resolve_deleted(ev.path)
+        Some(vol.recover(e))
+      } catch {
+        _ => None
+      }
+    } else {
+      try {
+        let e = vol.resolve(ev.path)
+        Some(vol.read_file(e))
+      } catch {
+        _ => None
+      }
+    }
+    let bytes = match data {
+      Some(b) => b
+      None => {
+        unreadable = unreadable + 1
+        println("UNREADABLE  \{ev.path}")
+        continue
+      }
+    }
+    let tag = if ev.deleted {
+      " (deleted)"
+    } else {
+      ""
+    }
+    match @util.check_signature(ev.path, bytes) {
+      @util.Matched => {
+        matched = matched + 1
+        println("OK        \{ev.path}\{tag}")
+      }
+      @util.Mismatch(desc) => {
+        mismatched = mismatched + 1
+        println("MISMATCH  \{ev.path}\{tag}: \{desc}")
+      }
+      @util.Unknown => {
+        unknown = unknown + 1
+        println("UNKNOWN   \{ev.path}\{tag}")
+      }
+    }
+  }
+  println(
+    "\{matched} matched, \{mismatched} mismatched, \{unknown} unknown, \{unreadable} unreadable",
+  )
 }
 
 ///|

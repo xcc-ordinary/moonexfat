@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 (2026-11-30)
+
+Forensic chronology, content verification and unallocated-space search.
+
+- `boot`: VolumeFlags decoding (ActiveFat / VolumeDirty / MediaFailure,
+  spec §3.1.12); `inspect` shows the decoded state.
+- `verify`: PercentInUse cross-checked against the bitmap (floor/ceil
+  rounding, 0xFF accepted) — reported as **advisory**, since real-world
+  images often carry a stale value (the Debian sample reports 0 at 18%).
+- `timeline`: live **and deleted** entries merged and sorted by
+  modification time (10 ms precision); 44 events on the real sample.
+- `sigcheck`: file content verified against extension magic bytes for
+  14 formats (JPEG/PNG/GIF/BMP/PDF/RIFF/Ogg/ISO-BMFF/ZIP/PPM/XCF/MPEG/MP3).
+  Real sample: **35 matched, 0 mismatched** across live and deleted files.
+- `strings`: printable-string extraction from unallocated clusters;
+  recovers deleted script text (`echo "A test only..."`) and encoder
+  metadata remnants on the real sample.
+- 97 tests (wasm + wasm-gc), 0 warnings; 18 CLI subcommands.
+
 ## 0.6.0 (2026-11-30)
 
 Spec-coverage completion and self-contained forensic hashing.

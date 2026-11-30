@@ -9,7 +9,7 @@ The MoonBit ecosystem already has FAT12/16/32 ([moonfat][moonfat]),
 NTFS + ext4 ([moonfs][moonfs]) and ISO 9660 ([mooniso][mooniso]) parsers —
 **exFAT was the missing member of the family.** moonexfat fills that gap.
 
-## Status (v0.6.0 — parser complete + forensics toolkit)
+## Status (v0.7.0 — parser complete + forensics toolkit)
 
 - ✅ **Main Boot Sector parsing** with spec-level validation: JumpBoot,
   `EXFAT   ` signature, MustBeZero region, sector/cluster shift ranges,
@@ -52,15 +52,18 @@ NTFS + ext4 ([moonfs][moonfs]) and ISO 9660 ([mooniso][mooniso]) parsers —
 - ✅ **Disk containers**: MBR/GPT partition auto-detection — CLI accepts
   full disk images directly.
 - ✅ **Forensics CLI**: `stat` (attributes, timestamps, UTC offsets),
-  `verify` (FAT/bitmap consistency, orphan clusters), `tree`, `find`,
-  `map` (fragmentation / cluster runs), `hash` (pure-MoonBit SHA-256,
-  live and deleted files), `partitions` (MBR/GPT enumeration), `usage`
-  (capacity + per-directory totals).
+  `verify` (FAT/bitmap consistency, orphan clusters, PercentInUse
+  advisory), `tree`, `find`, `map` (fragmentation / cluster runs),
+  `hash` (pure-MoonBit SHA-256, live and deleted files), `partitions`
+  (MBR/GPT enumeration), `usage` (capacity + per-directory totals),
+  `timeline` (live + deleted chronology), `sigcheck` (magic-byte content
+  verification, 14 formats), `strings` (unallocated-space extraction).
+- ✅ **VolumeFlags decoding** (ActiveFat / VolumeDirty / MediaFailure).
 - ✅ **Fuzzing**: 300 deterministic mutations (byte flips, targeted
   metadata corruption, truncations), zero panics.
 - ✅ **Benchmarks**: `moon bench` suite (open ≈ 23 µs, list ≈ 3 µs,
   chained 1200 B read ≈ 7 µs on wasm).
-- ✅ 90 tests green on `wasm` and `wasm-gc`; checksum tests assert
+- ✅ 97 tests green on `wasm` and `wasm-gc`; checksum tests assert
   **independently computed vectors** (`0x829BD81D`, `0x46987370`,
   `0x88E38EE3`, set checksum `0x357E`, name hashes `0x3046` / `0x6A4A`),
   not self-consistent ones.
@@ -99,7 +102,7 @@ moon run examples/basic --target wasm -- your.exfat
 
 ```sh
 moon update
-moon test --target wasm          # 90 tests
+moon test --target wasm          # 97 tests
 moon run cmd/moonexfat --target wasm -- inspect testdata/mini.exfat
 moon run cmd/moonexfat --target wasm -- chain testdata/mini.exfat 6
 moon run cmd/moonexfat --target wasm -- ls testdata/mini.exfat
@@ -114,6 +117,9 @@ moon run cmd/moonexfat --target wasm -- deleted testdata/mini.exfat
 moon run cmd/moonexfat --target wasm -- hash testdata/mini.exfat HELLO.TXT
 moon run cmd/moonexfat --target wasm -- partitions testdata/mini.exfat
 moon run cmd/moonexfat --target wasm -- usage testdata/mini.exfat
+moon run cmd/moonexfat --target wasm -- timeline testdata/mini.exfat
+moon run cmd/moonexfat --target wasm -- sigcheck testdata/mini.exfat
+moon run cmd/moonexfat --target wasm -- strings testdata/mini.exfat 6
 ```
 
 All commands accept raw volumes **and** full disk images (MBR/GPT).
@@ -175,7 +181,7 @@ Read-only parsing only; no formatting, no writing, no block-device access.
 
 ## Verification
 
-- `moon test --target wasm` / `--target wasm-gc` — 90 tests incl. fuzzing.
+- `moon test --target wasm` / `--target wasm-gc` — 97 tests incl. fuzzing.
 - `moon bench --target wasm` — micro-benchmarks.
 - `bash scripts/cross-validate.sh` — downloads a public real exFAT image
   (Debian forensics-samples, MIT) and compares every extracted file with

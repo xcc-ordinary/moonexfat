@@ -59,6 +59,9 @@ jobs:
           moon run cmd/moonexfat --target wasm -- hash testdata/mini.exfat
           moon run cmd/moonexfat --target wasm -- partitions testdata/mini.exfat
           moon run cmd/moonexfat --target wasm -- usage testdata/mini.exfat
+          moon run cmd/moonexfat --target wasm -- timeline testdata/mini.exfat
+          moon run cmd/moonexfat --target wasm -- sigcheck testdata/mini.exfat
+          moon run cmd/moonexfat --target wasm -- strings testdata/mini.exfat 6
           moon run examples/basic --target wasm
 
   cross-validate:

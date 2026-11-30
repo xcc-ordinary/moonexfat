@@ -757,3 +757,24 @@ test "usage reports bitmap-consistent capacity" {
   assert_eq(u.allocated_bytes, 9L * 512L)
   assert_eq(u.free_bytes, 475L * 512L)
 }
+
+///|
+test "verify flags PercentInUse disagreeing with the bitmap" {
+  let vol = opened()
+  assert_eq(vol.verify().percent_in_use_ok, true)
+  // PercentInUse (byte 112) is excluded from the boot checksum, so it
+  // can be corrupted without resealing anything.
+  let base = mini()
+  let bad = Bytes::makei(base.length(), fn(i) {
+    if i == 112 {
+      b'\x64' // 100%
+    } else {
+      base[i]
+    }
+  })
+  let vol2 = Volume::open(bad) catch { _ => abort("open") }
+  let r = vol2.verify()
+  assert_eq(r.percent_in_use_ok, false)
+  // Advisory only: a stale PercentInUse is not an inconsistency.
+  assert_eq(r.problems.length(), 0)
+}

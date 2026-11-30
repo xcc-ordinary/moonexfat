@@ -8,6 +8,8 @@ import {
 // Values
 pub fn boot_checksum(Bytes, Int32) -> UInt32 raise BootError
 
+pub fn decode_volume_flags(Int32) -> VolumeFlagsInfo
+
 pub fn parse_boot_sector(Bytes) -> BootRegion raise BootError
 
 pub fn verify_backup_region(Bytes, BootRegion) -> BackupStatus
@@ -68,6 +70,13 @@ pub fn BootRegion::cluster_offset(Self, UInt32) -> Int64 raise BootError
 pub fn BootRegion::cluster_size(Self) -> Int32
 pub fn BootRegion::sector_size(Self) -> Int32
 pub fn BootRegion::sectors_per_cluster(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub struct VolumeFlagsInfo {
+  active_fat : Int32
+  volume_dirty : Bool
+  media_failure : Bool
+}
 
 // Type aliases
 

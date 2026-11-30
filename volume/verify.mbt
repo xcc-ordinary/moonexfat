@@ -10,6 +10,10 @@ pub struct VerifyReport {
   dirs : Int
   fat_bitmap_mismatches : Int
   orphan_clusters : Int
+  /// Boot PercentInUse agrees with the bitmap (floor/ceil rounding both
+  /// accepted; 0xFF means "not computed" and is always accepted).
+  /// Advisory: a stale value is common and not an inconsistency.
+  percent_in_use_ok : Bool
   problems : Array[String]
 }
 
@@ -122,5 +126,23 @@ pub fn Volume::verify(self : Volume) -> VerifyReport {
       orphans = orphans + 1
     }
   }
-  { files, dirs, fat_bitmap_mismatches: mismatches, orphan_clusters: orphans, problems }
+  // PercentInUse (spec 3.1.13) vs the bitmap: accept floor or ceil of
+  // allocated*100/total; 0xFF means the driver never computed it.
+  // Advisory only: the field is mutable and real-world formatters often
+  // leave it stale (the Debian forensics sample reports 0 at 18% usage),
+  // so a disagreement is reported but not counted as an inconsistency.
+  let reported = self.boot.percent_in_use
+  let alloc_total = self.bitmap.allocated_count()
+  let floor_pct = alloc_total * 100 / count
+  let ceil_pct = (alloc_total * 100 + count - 1) / count
+  let percent_ok = reported == 0xFF ||
+    (reported >= floor_pct && reported <= ceil_pct)
+  {
+    files,
+    dirs,
+    fat_bitmap_mismatches: mismatches,
+    orphan_clusters: orphans,
+    percent_in_use_ok: percent_ok,
+    problems,
+  }
 }

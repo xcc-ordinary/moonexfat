@@ -195,6 +195,10 @@ async fn inspect(path : String) -> Unit {
   println("  volume serial      : 0x\{boot.volume_serial.to_string(radix=16)}")
   println("  fs revision        : \{boot.fs_revision >> 8}.\{boot.fs_revision & 0xFF}")
   println("  volume flags       : \{boot.volume_flags}")
+  let fi = @boot.decode_volume_flags(boot.volume_flags)
+  println(
+    "    active FAT \{fi.active_fat}, dirty: \{fi.volume_dirty}, media failure: \{fi.media_failure}",
+  )
   println("  percent in use     : \{boot.percent_in_use}")
   match @boot.verify_backup_region(image, boot) {
     @boot.Valid =>
@@ -687,6 +691,9 @@ async fn verify_cli(path : String) -> Unit {
   println("directories checked: \{r.dirs}")
   println("FAT/bitmap mismatches: \{r.fat_bitmap_mismatches}")
   println("orphan clusters    : \{r.orphan_clusters}")
+  println(
+    "PercentInUse vs bitmap: \{if r.percent_in_use_ok { "ok" } else { "stale (advisory, not an inconsistency)" }}",
+  )
   if r.problems.length() > 0 {
     println("problems:")
     for p in r.problems {

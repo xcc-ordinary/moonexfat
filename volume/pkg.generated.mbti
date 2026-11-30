@@ -47,6 +47,7 @@ pub struct VerifyReport {
   dirs : Int32
   fat_bitmap_mismatches : Int32
   orphan_clusters : Int32
+  percent_in_use_ok : Bool
   problems : Array[String]
 }
 

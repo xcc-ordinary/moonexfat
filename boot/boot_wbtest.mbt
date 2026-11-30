@@ -360,3 +360,22 @@ test "backup boot region: valid replica, absent, and corrupted" {
     _ => abort("expected Invalid backup status")
   }
 }
+
+///|
+test "decode_volume_flags: ActiveFat / VolumeDirty / MediaFailure" {
+  let clean = decode_volume_flags(0)
+  assert_eq(clean.active_fat, 1)
+  assert_eq(clean.volume_dirty, false)
+  assert_eq(clean.media_failure, false)
+  let fat2 = decode_volume_flags(1)
+  assert_eq(fat2.active_fat, 2)
+  let dirty = decode_volume_flags(2)
+  assert_eq(dirty.volume_dirty, true)
+  assert_eq(dirty.active_fat, 1)
+  let failed = decode_volume_flags(4)
+  assert_eq(failed.media_failure, true)
+  let all = decode_volume_flags(7)
+  assert_eq(all.active_fat, 2)
+  assert_eq(all.volume_dirty, true)
+  assert_eq(all.media_failure, true)
+}

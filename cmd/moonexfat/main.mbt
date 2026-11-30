@@ -101,6 +101,12 @@ fn main {
       } else {
         println("usage: need an image file path")
       }
+    "timeline" =>
+      if args.length() >= 3 {
+        timeline_cli(args[2])
+      } else {
+        println("timeline: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -141,6 +147,8 @@ fn print_usage() -> Unit {
   println("      List MBR/GPT partitions and flag exFAT volumes.")
   println("  moonexfat usage IMAGE")
   println("      Capacity statistics and per-directory file totals.")
+  println("  moonexfat timeline IMAGE")
+  println("      Live + deleted entries ordered by modification time.")
 }
 
 ///|
@@ -569,6 +577,35 @@ async fn usage_cli(path : String) -> Unit {
     println("\{tag} \{e.name}  \{n}")
   }
   println("total file bytes: \{file_total}")
+}
+
+///|
+async fn timeline_cli(path : String) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let events = vol.timeline() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  println("MODIFIED                  SIZE        DEL  PATH")
+  for ev in events {
+    let del = if ev.deleted {
+      "DEL"
+    } else {
+      "   "
+    }
+    let size = if ev.is_dir {
+      "<DIR>"
+    } else {
+      "\{ev.size}"
+    }
+    println("\{fmt_ts(ev.modified, ev.modified_10ms)}  \{size}  \{del}  \{ev.path}")
+  }
+  println("\{events.length()} event(s)")
 }
 
 ///|

@@ -31,6 +31,16 @@ pub fn VolumeError::message(Self) -> String
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct TimelineEvent {
+  path : String
+  modified : @entries.DateTime
+  modified_10ms : Int32
+  size : Int64
+  is_dir : Bool
+  deleted : Bool
+}
+
+#derive(Eq, @debug.Debug)
 pub struct UsageReport {
   cluster_size : Int64
   total_clusters : Int64
@@ -75,6 +85,7 @@ pub fn Volume::read_file(Self, @entries.FileEntry) -> Bytes raise VolumeError
 pub fn Volume::recover(Self, @entries.FileEntry) -> Bytes raise VolumeError
 pub fn Volume::resolve(Self, String) -> @entries.FileEntry raise VolumeError
 pub fn Volume::resolve_deleted(Self, String) -> @entries.FileEntry raise VolumeError
+pub fn Volume::timeline(Self) -> Array[TimelineEvent] raise VolumeError
 pub fn Volume::tree(Self) -> Array[(String, @entries.FileEntry)] raise VolumeError
 pub fn Volume::usage(Self) -> UsageReport
 pub fn Volume::verify(Self) -> VerifyReport

@@ -778,3 +778,26 @@ test "verify flags PercentInUse disagreeing with the bitmap" {
   // Advisory only: a stale PercentInUse is not an inconsistency.
   assert_eq(r.problems.length(), 0)
 }
+
+///|
+test "timeline merges live and deleted entries in timestamp order" {
+  let vol = opened()
+  let events = vol.timeline() catch { _ => abort("timeline") }
+  // mini fixture: HELLO.TXT, DATA.BIN, SUB, SUB/NESTED.TXT + deleted GONE.TXT
+  assert_eq(events.length(), 5)
+  let mut deleted = 0
+  for ev in events {
+    assert_eq(ev.modified.year, 2026)
+    if ev.deleted {
+      deleted = deleted + 1
+      assert_eq(ev.path, "GONE.TXT")
+    }
+  }
+  assert_eq(deleted, 1)
+  // Ascending timestamp order.
+  for i in 1..<events.length() {
+    let a = events[i - 1]
+    let b = events[i]
+    assert_true(ts_key(a.modified, a.modified_10ms) <= ts_key(b.modified, b.modified_10ms))
+  }
+}

@@ -126,3 +126,48 @@ error — zero panics. Runs as part of `moon test` on both targets.
 | `read_file` NoFatChain (27 B) | 65.7 ns ± 2 ns |
 | `read_file` FAT chain (1200 B, 3 clusters) | 7.14 µs ± 56 ns |
 | `boot_checksum` (11 sectors) | 11.70 µs ± 58 ns |
+## Forensic-toolkit validation (v0.7.0, 2026-11-30)
+
+All results below were produced on the same Debian forensics sample
+(`testdata/real/real.exfat`) and cross-checked against the upstream
+original files or independent implementations.
+
+### Signature verification (`sigcheck`)
+
+Every live and deleted file was read (deleted files via contiguous
+recovery) and its leading bytes checked against the extension's magic:
+
+```
+35 matched, 0 mismatched, 1 unknown, 0 unreadable
+```
+
+The single `unknown` is `text2/test.sh` — shell scripts carry no magic
+bytes. All 18 recovered deleted files pass signature verification,
+independent evidence that their clusters were not reused.
+
+### Unallocated-space strings (`strings`)
+
+Printable-ASCII extraction over bitmap-free clusters recovers genuine
+remnants of the deleted files, matching the upstream originals:
+
+| Cluster + offset | Extracted | Upstream source |
+|---|---|---|
+| 8525 +13 | `echo "A test only..."` | `text2/test.sh` line 3 |
+| 158 +33 | `Eriberto Mota` | deleted MP3 metadata (sample author) |
+| 158 +186 | `PLAME3.99r` | deleted MP3 LAME encoder tag fragment |
+
+### Timeline (`timeline`)
+
+44 events (18 live files, 18 deleted files, 8 directories) merged and
+sorted by modification timestamp at 10 ms precision; live and deleted
+entries interleave correctly (e.g. deleted `audio2` directory created
+between `audio1/debian.ogg` and `audio1/debian.wav`).
+
+### PercentInUse advisory (`verify`)
+
+The sample's boot sector reports `PercentInUse = 0` while the bitmap
+shows 2291/12515 clusters allocated (18–19%). The field is mutable and
+was left stale by the tools that built the sample, so `verify` reports
+the disagreement as an advisory, not an inconsistency — matching the
+behavior of production fsck tools. The volume still verifies as
+consistent (0 FAT/bitmap mismatches, 0 orphan clusters).

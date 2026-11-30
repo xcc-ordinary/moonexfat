@@ -10,6 +10,8 @@ pub fn boot_checksum(Bytes, Int32) -> UInt32 raise BootError
 
 pub fn parse_boot_sector(Bytes) -> BootRegion raise BootError
 
+pub fn verify_backup_region(Bytes, BootRegion) -> BackupStatus
+
 pub fn verify_boot_region(Bytes) -> BootRegion raise BootError
 
 // Errors
@@ -37,6 +39,13 @@ pub suberror BootError {
 pub fn BootError::message(Self) -> String
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub enum BackupStatus {
+  Valid
+  Absent
+  Invalid(String)
+}
+
 #derive(Eq, @debug.Debug)
 pub struct BootRegion {
   partition_offset : Int64

@@ -325,3 +325,38 @@ test "truncated buffers are reported" {
     },
   )
 }
+///|
+test "backup boot region: valid replica, absent, and corrupted" {
+  let s = synthetic()
+  // Replicate the 12-sector synthetic region into sectors 12..23.
+  let img = Bytes::makei(12288, fn(i) {
+    if i < 6144 {
+      s[i]
+    } else {
+      s[i - 6144]
+    }
+  })
+  let main = verify_boot_region(img) catch { _ => abort("main") }
+  assert_eq(verify_backup_region(img, main), Valid)
+  // Absent: zero out the backup signature.
+  let absent = Bytes::makei(12288, fn(i) {
+    if i >= 6147 && i < 6155 {
+      b'\x00'
+    } else {
+      img[i]
+    }
+  })
+  assert_eq(verify_backup_region(absent, main), Absent)
+  // Corrupted: bump one payload byte inside the backup boot sector.
+  let bad = Bytes::makei(12288, fn(i) {
+    if i == 6144 + 64 {
+      (img[i].to_int() + 1).to_byte()
+    } else {
+      img[i]
+    }
+  })
+  match verify_backup_region(bad, main) {
+    Invalid(_) => ()
+    _ => abort("expected Invalid backup status")
+  }
+}

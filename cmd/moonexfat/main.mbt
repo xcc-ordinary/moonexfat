@@ -172,6 +172,12 @@ async fn inspect(path : String) -> Unit {
   println("  fs revision        : \{boot.fs_revision >> 8}.\{boot.fs_revision & 0xFF}")
   println("  volume flags       : \{boot.volume_flags}")
   println("  percent in use     : \{boot.percent_in_use}")
+  match @boot.verify_backup_region(image, boot) {
+    @boot.Valid =>
+      println("  backup boot region : OK (sectors 12-23, checksum verified)")
+    @boot.Absent => println("  backup boot region : absent")
+    @boot.Invalid(msg) => println("  backup boot region : INVALID - \{msg}")
+  }
   let vol = @volume.Volume::open(image) catch {
     e => {
       println("")

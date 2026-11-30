@@ -83,6 +83,12 @@ fn main {
       } else {
         println("find: need an image file path and a name pattern")
       }
+    "hash" =>
+      if args.length() >= 3 {
+        hash_cli(args[2], if args.length() >= 4 { args[3] } else { "" })
+      } else {
+        println("hash: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -117,6 +123,8 @@ fn print_usage() -> Unit {
   println("      Cluster-run layout: per-file extents and fragmentation.")
   println("  moonexfat find IMAGE PATTERN")
   println("      Case-insensitive name search across the whole tree.")
+  println("  moonexfat hash IMAGE [PATH]")
+  println("      SHA-256 of one file (deleted files too) or every file.")
 }
 
 ///|
@@ -390,6 +398,64 @@ async fn find_cli(path : String, pattern : String) -> Unit {
     println("\{p}  (\{kind})")
   }
   println("\{hits.length()} match(es)")
+}
+
+///|
+async fn hash_cli(path : String, inner : String) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  if inner == "" {
+    // Hash every live file in the tree.
+    let all = vol.tree() catch {
+      e => {
+        println("error: \{e.message()}")
+        return
+      }
+    }
+    for (p, e) in all {
+      if e.is_dir() {
+        continue
+      }
+      let data = vol.read_file(e) catch {
+        err => {
+          println("ERROR  \{p}: \{err.message()}")
+          continue
+        }
+      }
+      println("\{@util.sha256_hex(data)}  \{p}")
+    }
+    return
+  }
+  // One file: live first, then deleted (recovered) as a fallback.
+  let live = try Some(vol.resolve(inner)) catch { _ => None }
+  match live {
+    Some(e) => {
+      let data = vol.read_file(e) catch {
+        err => {
+          println("error: \{err.message()}")
+          return
+        }
+      }
+      println("\{@util.sha256_hex(data)}  \{inner}")
+    }
+    None => {
+      let e = vol.resolve_deleted(inner) catch {
+        err => {
+          println("error: \{err.message()}")
+          return
+        }
+      }
+      let data = vol.recover(e) catch {
+        err => {
+          println("error: \{err.message()}")
+          return
+        }
+      }
+      println("\{@util.sha256_hex(data)}  \{inner} (deleted, recovered)")
+    }
+  }
 }
 
 ///|

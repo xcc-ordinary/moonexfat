@@ -10,6 +10,10 @@ pub fn le_u64(Bytes, Int32) -> Int64
 
 pub fn rot_checksum(Bytes, Int32, Int32) -> UInt32
 
+pub fn sha256(Bytes) -> Bytes
+
+pub fn sha256_hex(Bytes) -> String
+
 pub fn slice(Bytes, Int32, Int32) -> Bytes
 
 // Errors

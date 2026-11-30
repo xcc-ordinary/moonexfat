@@ -31,6 +31,13 @@ pub fn VolumeError::message(Self) -> String
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct StringHit {
+  cluster : UInt32
+  offset : Int32
+  text : String
+}
+
+#derive(Eq, @debug.Debug)
 pub struct TimelineEvent {
   path : String
   modified : @entries.DateTime
@@ -87,6 +94,7 @@ pub fn Volume::resolve(Self, String) -> @entries.FileEntry raise VolumeError
 pub fn Volume::resolve_deleted(Self, String) -> @entries.FileEntry raise VolumeError
 pub fn Volume::timeline(Self) -> Array[TimelineEvent] raise VolumeError
 pub fn Volume::tree(Self) -> Array[(String, @entries.FileEntry)] raise VolumeError
+pub fn Volume::unallocated_strings(Self, Int32) -> Array[StringHit]
 pub fn Volume::usage(Self) -> UsageReport
 pub fn Volume::verify(Self) -> VerifyReport
 

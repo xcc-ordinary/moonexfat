@@ -801,3 +801,17 @@ test "timeline merges live and deleted entries in timestamp order" {
     assert_true(ts_key(a.modified, a.modified_10ms) <= ts_key(b.modified, b.modified_10ms))
   }
 }
+
+///|
+test "unallocated_strings finds deleted file remnants in free clusters" {
+  let vol = opened()
+  // GONE.TXT ("gone\n") lives in cluster 11, free in the bitmap.
+  let hits = vol.unallocated_strings(4)
+  assert_eq(hits.length(), 1)
+  assert_eq(hits[0].text, "gone")
+  assert_eq(hits[0].cluster, 11U)
+  assert_eq(hits[0].offset, 0)
+  // min_len filters the 4-character run out.
+  let none = vol.unallocated_strings(5)
+  assert_eq(none.length(), 0)
+}

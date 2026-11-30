@@ -113,6 +113,19 @@ fn main {
       } else {
         println("sigcheck: need an image file path")
       }
+    "strings" =>
+      if args.length() >= 3 {
+        strings_cli(
+          args[2],
+          if args.length() >= 4 {
+            @string.parse_int(args[3]) catch { _ => 6 }
+          } else {
+            6
+          },
+        )
+      } else {
+        println("strings: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -157,6 +170,8 @@ fn print_usage() -> Unit {
   println("      Live + deleted entries ordered by modification time.")
   println("  moonexfat sigcheck IMAGE")
   println("      Verify file content against extension magic bytes.")
+  println("  moonexfat strings IMAGE [MIN_LEN]")
+  println("      Printable strings from unallocated clusters (default 6).")
 }
 
 ///|
@@ -682,6 +697,33 @@ async fn sigcheck_cli(path : String) -> Unit {
   println(
     "\{matched} matched, \{mismatched} mismatched, \{unknown} unknown, \{unreadable} unreadable",
   )
+}
+
+///|
+async fn strings_cli(path : String, min_len : Int) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let hits = vol.unallocated_strings(min_len)
+  for h in hits {
+    let shown = if h.text.length() > 80 {
+      let mut t = ""
+      let mut i = 0
+      for ch in h.text.iter() {
+        if i >= 77 {
+          break
+        }
+        t = t + ch.to_string()
+        i = i + 1
+      }
+      t + "..."
+    } else {
+      h.text
+    }
+    println("cluster \{h.cluster} +\{h.offset}: \{shown}")
+  }
+  println("\{hits.length()} string(s) from unallocated space")
 }
 
 ///|

@@ -12,6 +12,8 @@ pub fn gpt_partitions(Bytes) -> Array[Partition]
 
 pub fn mbr_partitions(Bytes) -> Array[Partition]
 
+pub fn scan_partitions(Bytes) -> Array[(Partition, Bool)]
+
 // Errors
 
 // Types and methods

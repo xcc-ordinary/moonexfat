@@ -134,3 +134,32 @@ test "non-exFAT images yield no offset" {
   })
   assert_eq(exfat_offset(img), None)
 }
+
+///|
+test "scan_partitions reports every partition with exFAT flag" {
+  let parts = scan_partitions(mbr_disk())
+  assert_eq(parts.length(), 1)
+  let (p, ex) = parts[0]
+  assert_eq(p.start_lba, 2048L)
+  assert_eq(ex, true)
+  // A non-exFAT partition (type set, no boot signature) is flagged false.
+  let plain = Bytes::makei(2048 * 512 + 6144, fn(i) {
+    if i == 450 {
+      b'\x83'
+    } else if i >= 454 && i < 458 {
+      ((2048 >> ((i - 454) * 8)) & 0xFF).to_byte()
+    } else if i >= 458 && i < 462 {
+      ((12 >> ((i - 458) * 8)) & 0xFF).to_byte()
+    } else if i == 510 {
+      b'\x55'
+    } else if i == 511 {
+      b'\xAA'
+    } else {
+      b'\x00'
+    }
+  })
+  let parts2 = scan_partitions(plain)
+  assert_eq(parts2.length(), 1)
+  assert_eq(parts2[0].1, false)
+  assert_eq(scan_partitions(stub()).length(), 0)
+}

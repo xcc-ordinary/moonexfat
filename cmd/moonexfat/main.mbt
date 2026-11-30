@@ -89,6 +89,12 @@ fn main {
       } else {
         println("hash: need an image file path")
       }
+    "partitions" =>
+      if args.length() >= 3 {
+        partitions_cli(args[2])
+      } else {
+        println("partitions: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -125,6 +131,8 @@ fn print_usage() -> Unit {
   println("      Case-insensitive name search across the whole tree.")
   println("  moonexfat hash IMAGE [PATH]")
   println("      SHA-256 of one file (deleted files too) or every file.")
+  println("  moonexfat partitions IMAGE")
+  println("      List MBR/GPT partitions and flag exFAT volumes.")
 }
 
 ///|
@@ -456,6 +464,38 @@ async fn hash_cli(path : String, inner : String) -> Unit {
       println("\{@util.sha256_hex(data)}  \{inner} (deleted, recovered)")
     }
   }
+}
+
+///|
+async fn partitions_cli(path : String) -> Unit {
+  // Read the raw container: read_image would already carve out the volume.
+  let image = @fs.read_binary(path) catch {
+    e => {
+      println("error: cannot read \{path}: \{e}")
+      return
+    }
+  }
+  match @disk.exfat_offset(image) {
+    Some(0L) => {
+      println("raw exFAT volume (no partition table needed)")
+      return
+    }
+    _ => ()
+  }
+  let parts = @disk.scan_partitions(image)
+  if parts.length() == 0 {
+    println("no MBR/GPT partition table found")
+    return
+  }
+  println("PART  TYPE              START LBA    SECTORS      SIZE        exFAT")
+  for i, (p, ex) in parts {
+    let mib = p.lba_count / 2048L // 512-byte sectors per MiB
+    let flag = if ex { "yes" } else { "no" }
+    println(
+      "\{i}     \{p.kind}  \{p.start_lba}  \{p.lba_count}  \{mib} MiB  \{flag}",
+    )
+  }
+  println("\{parts.length()} partition(s)")
 }
 
 ///|

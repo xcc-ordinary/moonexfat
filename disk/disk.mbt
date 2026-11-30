@@ -126,3 +126,17 @@ pub fn exfat_offset(image : Bytes) -> Int64? {
   }
   None
 }
+///|
+/// Enumerate every MBR and GPT partition, each flagged with whether an
+/// exFAT boot signature was confirmed at its first sector. Unlike
+/// `exfat_offset`, this reports all partitions, not just the first match.
+pub fn scan_partitions(image : Bytes) -> Array[(Partition, Bool)] {
+  let out : Array[(Partition, Bool)] = []
+  for p in mbr_partitions(image) {
+    out.push((p, is_exfat_at(image, p.start_lba * 512L)))
+  }
+  for p in gpt_partitions(image) {
+    out.push((p, is_exfat_at(image, p.start_lba * 512L)))
+  }
+  out
+}

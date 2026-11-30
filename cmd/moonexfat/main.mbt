@@ -95,6 +95,12 @@ fn main {
       } else {
         println("partitions: need an image file path")
       }
+    "usage" =>
+      if args.length() >= 3 {
+        usage_cli(args[2])
+      } else {
+        println("usage: need an image file path")
+      }
     _ => print_usage()
   }
 }
@@ -133,6 +139,8 @@ fn print_usage() -> Unit {
   println("      SHA-256 of one file (deleted files too) or every file.")
   println("  moonexfat partitions IMAGE")
   println("      List MBR/GPT partitions and flag exFAT volumes.")
+  println("  moonexfat usage IMAGE")
+  println("      Capacity statistics and per-directory file totals.")
 }
 
 ///|
@@ -496,6 +504,67 @@ async fn partitions_cli(path : String) -> Unit {
     )
   }
   println("\{parts.length()} partition(s)")
+}
+
+///|
+fn mib_str(bytes : Int64) -> String {
+  let whole = bytes / 1048576L
+  let frac = (bytes % 1048576L) * 100L / 1048576L
+  "\{whole}.\{two(frac.to_int())} MiB"
+}
+
+///|
+async fn usage_cli(path : String) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let u = vol.usage()
+  println("cluster size : \{u.cluster_size} bytes")
+  println(
+    "clusters     : \{u.total_clusters} total, \{u.allocated_clusters} allocated, \{u.free_clusters} free",
+  )
+  println(
+    "capacity     : \{mib_str(u.total_bytes)} total, \{mib_str(u.allocated_bytes)} allocated, \{mib_str(u.free_bytes)} free",
+  )
+  // Per top-level entry: sum file lengths recursively under each root
+  // directory; root files are listed with their own length.
+  let all = vol.tree() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  let sums : Map[String, Int64] = Map([])
+  let mut file_total : Int64 = 0L
+  for (p, e) in all {
+    if e.is_dir() {
+      continue
+    }
+    file_total = file_total + e.data_length
+    let mut top = ""
+    for ch in p.iter() {
+      if ch == '/' {
+        break
+      }
+      top = top + ch.to_string()
+    }
+    sums[top] = sums.get(top).unwrap_or(0L) + e.data_length
+  }
+  println("")
+  println("TOP-LEVEL        FILE BYTES")
+  let roots = vol.list_root() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  for e in roots {
+    let n = sums.get(e.name).unwrap_or(0L)
+    let tag = if e.is_dir() { "<DIR>" } else { "     " }
+    println("\{tag} \{e.name}  \{n}")
+  }
+  println("total file bytes: \{file_total}")
 }
 
 ///|

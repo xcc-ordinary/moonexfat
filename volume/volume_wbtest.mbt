@@ -743,3 +743,17 @@ test "find is case-insensitive and matches substrings" {
   let d = vol.find("zzz") catch { _ => abort("find") }
   assert_eq(d.length(), 0)
 }
+
+///|
+test "usage reports bitmap-consistent capacity" {
+  let vol = opened()
+  let u = vol.usage()
+  assert_eq(u.cluster_size, 512L)
+  assert_eq(u.total_clusters, 484L)
+  // mini fixture: clusters 2..10 allocated (9 clusters).
+  assert_eq(u.allocated_clusters, 9L)
+  assert_eq(u.free_clusters, 475L)
+  assert_eq(u.total_bytes, 484L * 512L)
+  assert_eq(u.allocated_bytes, 9L * 512L)
+  assert_eq(u.free_bytes, 475L * 512L)
+}

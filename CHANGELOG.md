@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0 (2026-11-30)
+
+Spec-coverage completion and self-contained forensic hashing.
+
+- `boot`: **Backup Boot Region verification** (spec §3.2, sectors 12–23):
+  independent parse + checksum, geometry cross-check against the main
+  region; `inspect` reports backup status (valid / absent / invalid).
+- `util`: **pure-MoonBit SHA-256** (FIPS 180-4), tested against NIST
+  vectors, padding-boundary lengths cross-checked with .NET, and a
+  1,000,000-byte stress vector.
+- `hash` CLI: SHA-256 of one file, every file, or a **deleted file**
+  (recovered transparently). On the real forensics sample all 18 live
+  hashes and the recovered 6.3 MB JPEG hash match independent computation.
+- `disk`: `scan_partitions` enumerates all MBR/GPT partitions with exFAT
+  confirmation; `partitions` CLI.
+- `volume`: `usage` capacity report (clusters/bytes from the bitmap);
+  `usage` CLI adds per-top-level-directory file totals, cross-checked
+  against upstream file sizes.
+- 90 tests (wasm + wasm-gc), 0 warnings; 15 CLI subcommands.
+
 ## 0.5.0 (2026-11-25)
 
 Forensics-grade extensions on top of the complete parser.

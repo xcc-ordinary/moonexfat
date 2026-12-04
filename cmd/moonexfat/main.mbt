@@ -122,6 +122,7 @@ fn main {
           } else {
             6
           },
+          args.length() >= 5 && args[4] == "utf16",
         )
       } else {
         println("strings: need an image file path")
@@ -170,8 +171,9 @@ fn print_usage() -> Unit {
   println("      Live + deleted entries ordered by modification time.")
   println("  moonexfat sigcheck IMAGE")
   println("      Verify file content against extension magic bytes.")
-  println("  moonexfat strings IMAGE [MIN_LEN]")
-  println("      Printable strings from unallocated clusters (default 6).")
+  println("  moonexfat strings IMAGE [MIN_LEN] [utf16]")
+  println("      Printable strings from unallocated clusters (default 6;")
+  println("      'utf16' extracts UTF-16LE runs instead of ASCII).")
 }
 
 ///|
@@ -700,12 +702,16 @@ async fn sigcheck_cli(path : String) -> Unit {
 }
 
 ///|
-async fn strings_cli(path : String, min_len : Int) -> Unit {
+async fn strings_cli(path : String, min_len : Int, utf16 : Bool) -> Unit {
   let vol = match open_volume(path) {
     Some(v) => v
     None => return
   }
-  let hits = vol.unallocated_strings(min_len)
+  let hits = if utf16 {
+    vol.unallocated_strings_utf16(min_len)
+  } else {
+    vol.unallocated_strings(min_len)
+  }
   for h in hits {
     let shown = if h.text.length() > 80 {
       let mut t = ""

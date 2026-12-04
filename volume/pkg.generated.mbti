@@ -95,6 +95,7 @@ pub fn Volume::resolve_deleted(Self, String) -> @entries.FileEntry raise VolumeE
 pub fn Volume::timeline(Self) -> Array[TimelineEvent] raise VolumeError
 pub fn Volume::tree(Self) -> Array[(String, @entries.FileEntry)] raise VolumeError
 pub fn Volume::unallocated_strings(Self, Int32) -> Array[StringHit]
+pub fn Volume::unallocated_strings_utf16(Self, Int32) -> Array[StringHit]
 pub fn Volume::usage(Self) -> UsageReport
 pub fn Volume::verify(Self) -> VerifyReport
 

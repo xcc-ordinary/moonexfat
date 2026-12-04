@@ -307,6 +307,10 @@ fn mini() -> Bytes {
       "gone\n"[i - 18944].to_int().to_byte() // deleted GONE.TXT data, cluster 11
     } else if i >= 19456 && i < 19461 {
       "lost\n"[i - 19456].to_int().to_byte() // deleted SUB/LOST.TXT data, cluster 12
+    } else if i >= 19968 && i < 19978 {
+      // UTF-16LE "WIDE\n" remnant in free cluster 13.
+      let wide = [0x57, 0x00, 0x49, 0x00, 0x44, 0x00, 0x45, 0x00, 0x0A, 0x00]
+      wide[i - 19968].to_byte()
     } else {
       b'\x00'
     }
@@ -857,4 +861,16 @@ test "cluster_runs of deleted files uses contiguous former layout" {
   let lost = vol.resolve_deleted("SUB/LOST.TXT") catch { _ => abort("lost") }
   let runs2 = vol.cluster_runs(lost) catch { _ => abort("runs2") }
   assert_eq(runs2[0].0, 12U)
+}
+
+///|
+test "unallocated_strings_utf16 finds wide-character remnants" {
+  let vol = opened()
+  // Free cluster 13 holds UTF-16LE "WIDE\n".
+  let hits = vol.unallocated_strings_utf16(4)
+  assert_eq(hits.length(), 1)
+  assert_eq(hits[0].text, "WIDE")
+  assert_eq(hits[0].cluster, 13U)
+  assert_eq(hits[0].offset, 0)
+  assert_eq(vol.unallocated_strings_utf16(5).length(), 0)
 }

@@ -146,7 +146,7 @@ fn print_usage() -> Unit {
   println("      Print a file's content as UTF-8 text.")
   println("  moonexfat extract IMAGE PATH OUTPUT")
   println("      Extract a file from the image to OUTPUT.")
-  println("  moonexfat deleted IMAGE [DIR]")
+  println("  moonexfat deleted IMAGE [DIR|--all]")
   println("      List deleted entry sets; 'intact' = clusters still free.")
   println("  moonexfat recover IMAGE DELETED_PATH OUTPUT")
   println("      Best-effort recovery of a deleted file's former clusters.")
@@ -935,6 +935,37 @@ async fn deleted_cli(path : String, dir_path : String) -> Unit {
   let vol = match open_volume(path) {
     Some(v) => v
     None => return
+  }
+  if dir_path == "--all" {
+    // Recursive: every deleted entry anywhere (live or deleted parents),
+    // with full paths, via the timeline walk.
+    let events = vol.timeline() catch {
+      e => {
+        println("error: \{e.message()}")
+        return
+      }
+    }
+    println("STATUS   SIZE       PATH")
+    let mut n = 0
+    for ev in events {
+      if !ev.deleted {
+        continue
+      }
+      let status = if ev.is_dir {
+        "<DIR> "
+      } else {
+        let e = vol.resolve_deleted(ev.path) catch { _ => continue }
+        if vol.deleted_intact(e) {
+          "intact"
+        } else {
+          "reused"
+        }
+      }
+      println("\{status}  \{ev.size}  \{ev.path}")
+      n = n + 1
+    }
+    println("\{n} deleted entries (recursive)")
+    return
   }
   let listing = if dir_path == "/" || dir_path == "" {
     vol.list_deleted_root() catch {

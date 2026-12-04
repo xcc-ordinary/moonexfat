@@ -14,7 +14,10 @@ pub fn Volume::cluster_runs(
   }
   let csize = self.boot.cluster_size()
   let n = ((dl + csize.to_int64() - 1L) / csize.to_int64()).to_int()
-  if entry.no_fat_chain {
+  if entry.no_fat_chain || entry.deleted {
+    // NoFatChain files are contiguous by definition. Deleted files have
+    // zeroed FAT chains, so their former layout is best-effort contiguous
+    // (the same assumption `recover` makes); fragmentation is unknowable.
     return [(entry.first_cluster, n)]
   }
   let chain = self.fat.chain(entry.first_cluster) catch {

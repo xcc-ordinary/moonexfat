@@ -845,3 +845,16 @@ test "recover a file individually deleted inside a still-live directory" {
   let gone = vol.resolve_deleted("GONE.TXT") catch { _ => abort("gone") }
   assert_eq(vol.recover(gone) catch { _ => abort("gone data") }, b"gone\n")
 }
+
+///|
+test "cluster_runs of deleted files uses contiguous former layout" {
+  let vol = opened()
+  let gone = vol.resolve_deleted("GONE.TXT") catch { _ => abort("gone") }
+  let runs = vol.cluster_runs(gone) catch { _ => abort("runs") }
+  assert_eq(runs.length(), 1)
+  assert_eq(runs[0].0, 11U)
+  assert_eq(runs[0].1, 1)
+  let lost = vol.resolve_deleted("SUB/LOST.TXT") catch { _ => abort("lost") }
+  let runs2 = vol.cluster_runs(lost) catch { _ => abort("runs2") }
+  assert_eq(runs2[0].0, 12U)
+}

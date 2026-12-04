@@ -747,10 +747,13 @@ async fn map_cli(path : String, file_path : String) -> Unit {
   }
   if file_path != "" {
     let entry = vol.resolve(file_path) catch {
-      e => {
-        println("error: \{e.message()}")
-        return
-      }
+      _ =>
+        vol.resolve_deleted(file_path) catch {
+          e2 => {
+            println("error: \{e2.message()}")
+            return
+          }
+        }
     }
     let runs = vol.cluster_runs(entry) catch {
       e => {

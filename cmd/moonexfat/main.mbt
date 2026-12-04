@@ -36,10 +36,12 @@ fn main {
         println("cat: need an image file path and a file path inside it")
       }
     "extract" =>
-      if args.length() >= 5 {
+      if args.length() >= 5 && args[3] == "--all" {
+        extract_all_cli(args[2], args[4], false)
+      } else if args.length() >= 5 {
         extract_cli(args[2], args[3], args[4])
       } else {
-        println("extract: need IMAGE PATH_IN_IMAGE OUTPUT_FILE")
+        println("extract: need IMAGE PATH_IN_IMAGE OUTPUT_FILE (or IMAGE --all OUTDIR)")
       }
     "deleted" =>
       if args.length() >= 3 {
@@ -48,10 +50,12 @@ fn main {
         println("deleted: need an image file path")
       }
     "recover" =>
-      if args.length() >= 5 {
+      if args.length() >= 5 && args[3] == "--all" {
+        extract_all_cli(args[2], args[4], true)
+      } else if args.length() >= 5 {
         recover_cli(args[2], args[3], args[4])
       } else {
-        println("recover: need IMAGE DELETED_PATH OUTPUT_FILE")
+        println("recover: need IMAGE DELETED_PATH OUTPUT_FILE (or IMAGE --all OUTDIR)")
       }
     "stat" =>
       if args.length() >= 4 {
@@ -397,6 +401,62 @@ async fn cat_cli(path : String, file_path : String) -> Unit {
     }
   }
   println(text)
+}
+
+///|
+async fn extract_all_cli(path : String, outdir : String, deleted : Bool) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let events = vol.timeline() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  let verb = if deleted {
+    "recovered"
+  } else {
+    "extracted"
+  }
+  let mut n = 0
+  let mut total : Int64 = 0L
+  for ev in events {
+    if ev.is_dir || ev.deleted != deleted {
+      continue
+    }
+    let data = if deleted {
+      let e = vol.resolve_deleted(ev.path) catch { _ => continue }
+      vol.recover(e) catch { _ => continue }
+    } else {
+      let e = vol.resolve(ev.path) catch { _ => continue }
+      vol.read_file(e) catch { _ => continue }
+    }
+    // Recreate the parent directory chain under outdir.
+    let mut parent = outdir
+    let mut acc = ""
+    for ch in ev.path.iter() {
+      if ch == '/' {
+        parent = outdir + "/" + acc
+        acc = ""
+      } else {
+        acc = acc + ch.to_string()
+      }
+    }
+    @fs.mkdir(parent, recursive=true, allow_existing=true)
+    let out = outdir + "/" + ev.path
+    @fs.write_binary(out, data) catch {
+      e => {
+        println("error: cannot write \{out}: \{e}")
+        continue
+      }
+    }
+    println("\{verb} \{ev.path} (\{data.length()} B)")
+    n = n + 1
+    total = total + data.length().to_int64()
+  }
+  println("\{n} file(s), \{total} bytes total")
 }
 
 ///|

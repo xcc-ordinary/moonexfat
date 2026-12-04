@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.1 (2026-12-04)
+
+Acceptance-feedback fix: complete the accidental-deletion recovery flow.
+
+- **Fixed**: a file individually deleted inside a directory that still
+  exists could not be found or recovered — `resolve_deleted` searched
+  only deleted listings at every path level. It now mixes live and
+  deleted directories (intermediate levels prefer live, the leaf prefers
+  deleted), so `deleted DIR`, `recover DIR/FILE`, `hash` and `sigcheck`
+  all work for the common single-file accident case.
+- **Fixed**: deleted-set scanning inside a live directory used contiguous
+  reads; live directories now use their FAT chain (fragmentation-safe).
+- `timeline` now also reports deleted entries inside live directories.
+- Regression fixture: `SUB/LOST.TXT` (deleted inside live `SUB`, data in
+  a free cluster) added to both the in-memory and on-disk mini volumes;
+  covered by tests and CI smoke (`deleted SUB`, `recover SUB/LOST.TXT`).
+- 98 tests (wasm + wasm-gc), 0 warnings. Real-sample results unchanged
+  (18/18 recovery, 44 timeline events, volume consistent).
+
 ## 0.7.0 (2026-11-30)
 
 Forensic chronology, content verification and unallocated-space search.

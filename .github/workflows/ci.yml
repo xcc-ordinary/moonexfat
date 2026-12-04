@@ -55,6 +55,9 @@ jobs:
           moon run cmd/moonexfat --target wasm -- map testdata/mini.exfat DATA.BIN
           moon run cmd/moonexfat --target wasm -- find testdata/mini.exfat nested
           moon run cmd/moonexfat --target wasm -- deleted testdata/mini.exfat
+          moon run cmd/moonexfat --target wasm -- deleted testdata/mini.exfat SUB
+          moon run cmd/moonexfat --target wasm -- recover testdata/mini.exfat SUB/LOST.TXT /tmp/lost.txt
+          test "$(stat -c%s /tmp/lost.txt)" = "5"
           moon run cmd/moonexfat --target wasm -- hash testdata/mini.exfat HELLO.TXT
           moon run cmd/moonexfat --target wasm -- hash testdata/mini.exfat
           moon run cmd/moonexfat --target wasm -- partitions testdata/mini.exfat

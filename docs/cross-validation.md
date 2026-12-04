@@ -171,3 +171,39 @@ was left stale by the tools that built the sample, so `verify` reports
 the disagreement as an advisory, not an inconsistency — matching the
 behavior of production fsck tools. The volume still verifies as
 consistent (0 FAT/bitmap mismatches, 0 orphan clusters).
+
+## Acceptance regression: deletion inside a live directory (v0.7.1, 2026-12-04)
+
+Formal acceptance flagged an incomplete recovery flow: a file deleted
+*individually* inside a directory that still exists could not be found
+or recovered. Root cause: `resolve_deleted` searched only deleted entry
+lists at every path level, so a live parent directory was invisible to
+the recovery walk; deleted-set scanning inside live directories also
+used contiguous reads instead of the directory's FAT chain.
+
+Fix (commit `74b8875`):
+
+- `resolve_deleted` now mixes live and deleted listings: intermediate
+  path components prefer live directories (falling back to deleted),
+  the final component prefers a deleted entry set (falling back to live).
+- `entries_of` reads live directories through their FAT chain and only
+  deleted directories contiguously (their chains are zeroed by deletion).
+- `timeline` additionally scans deleted sets inside every live directory.
+
+Regression fixture `SUB/LOST.TXT` (deleted inside the live `SUB`
+directory, 5-byte payload in free cluster 12) was added to both the
+in-memory test volume and `testdata/mini.exfat`. Verified end to end:
+
+```
+$ moonexfat deleted mini.exfat SUB
+intact  5  LOST.TXT
+$ moonexfat recover mini.exfat SUB/LOST.TXT out.txt
+recovered 5 bytes (clusters still free — data likely intact)   # content: "lost\n"
+$ moonexfat timeline mini.exfat
+... 5  DEL  SUB/LOST.TXT
+```
+
+Covered by unit tests (mixed resolution, case-insensitivity, intactness,
+listing, timeline) and CI smoke (`deleted SUB`, `recover SUB/LOST.TXT`
+with a 5-byte size assertion). Real-sample results are unchanged:
+18/18 deleted-file recovery, 44 timeline events, volume consistent.

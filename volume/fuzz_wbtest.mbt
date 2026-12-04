@@ -35,6 +35,22 @@ fn mutate(base : Bytes, edits : Array[(Int, Byte)]) -> Bytes {
 /// must be structured errors, never panics.
 fn exercise(img : Bytes) -> Bool {
   let vol = Volume::open(img) catch { _ => return false }
+  // Analytic / forensic APIs must also tolerate corrupt images.
+  ignore(vol.verify())
+  ignore(vol.tree() catch { _ => [] })
+  ignore(vol.timeline() catch { _ => [] })
+  ignore(vol.find("x") catch { _ => [] })
+  ignore(vol.unallocated_strings(4))
+  ignore(vol.unallocated_strings_utf16(4))
+  ignore(vol.list_deleted_root() catch { _ => [] })
+  let rd = try Some(vol.resolve_deleted("SUB/LOST.TXT")) catch { _ => None }
+  match rd {
+    Some(e) => {
+      ignore(vol.recover(e) catch { _ => Bytes::make(0, b'\x00') })
+      ignore(vol.cluster_runs(e) catch { _ => [] })
+    }
+    None => ()
+  }
   let listing = vol.list_root() catch { _ => return true }
   for e in listing {
     let _data = vol.read_file(e) catch { _ => continue }

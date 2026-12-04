@@ -117,6 +117,12 @@ fn main {
       } else {
         println("sigcheck: need an image file path")
       }
+    "report" =>
+      if args.length() >= 3 {
+        report_cli(args[2], if args.length() >= 4 { args[3] } else { "" })
+      } else {
+        println("report: need an image file path")
+      }
     "strings" =>
       if args.length() >= 3 {
         strings_cli(
@@ -178,6 +184,9 @@ fn print_usage() -> Unit {
   println("  moonexfat strings IMAGE [MIN_LEN] [utf16]")
   println("      Printable strings from unallocated clusters (default 6;")
   println("      'utf16' extracts UTF-16LE runs instead of ASCII).")
+  println("  moonexfat report IMAGE [OUT.json]")
+  println("      Machine-readable forensic report (geometry, verify,")
+  println("      usage, per-file SHA-256 and signature).")
 }
 
 ///|
@@ -790,6 +799,110 @@ async fn strings_cli(path : String, min_len : Int, utf16 : Bool) -> Unit {
     println("cluster \{h.cluster} +\{h.offset}: \{shown}")
   }
   println("\{hits.length()} string(s) from unallocated space")
+}
+
+///|
+fn jnum(n : Int64) -> @json.Json {
+  @json.Json::number(n.to_double())
+}
+
+///|
+async fn report_cli(path : String, out : String) -> Unit {
+  let vol = match open_volume(path) {
+    Some(v) => v
+    None => return
+  }
+  let boot = vol.boot
+  let fi = @boot.decode_volume_flags(boot.volume_flags)
+  let r = vol.verify()
+  let u = vol.usage()
+  let geom : Map[String, @json.Json] = Map([])
+  geom["sector_size"] = jnum(boot.sector_size().to_int64())
+  geom["cluster_size"] = jnum(boot.cluster_size().to_int64())
+  geom["volume_length_sectors"] = jnum(boot.volume_length)
+  geom["cluster_count"] = jnum(boot.cluster_count.to_int64())
+  geom["fat_offset"] = jnum(boot.fat_offset.to_int64())
+  geom["root_dir_cluster"] = jnum(boot.root_dir_cluster.to_int64())
+  geom["volume_serial"] = @json.Json::string(
+    "0x" + boot.volume_serial.to_string(radix=16),
+  )
+  geom["label"] = @json.Json::string(vol.label.unwrap_or(""))
+  let flags : Map[String, @json.Json] = Map([])
+  flags["active_fat"] = jnum(fi.active_fat.to_int64())
+  flags["volume_dirty"] = @json.Json::boolean(fi.volume_dirty)
+  flags["media_failure"] = @json.Json::boolean(fi.media_failure)
+  let ver : Map[String, @json.Json] = Map([])
+  ver["files"] = jnum(r.files.to_int64())
+  ver["dirs"] = jnum(r.dirs.to_int64())
+  ver["fat_bitmap_mismatches"] = jnum(r.fat_bitmap_mismatches.to_int64())
+  ver["orphan_clusters"] = jnum(r.orphan_clusters.to_int64())
+  ver["percent_in_use_ok"] = @json.Json::boolean(r.percent_in_use_ok)
+  ver["consistent"] = @json.Json::boolean(
+    r.problems.length() == 0 &&
+    r.fat_bitmap_mismatches == 0 &&
+    r.orphan_clusters == 0,
+  )
+  let probs : Array[@json.Json] = []
+  for p in r.problems {
+    probs.push(@json.Json::string(p))
+  }
+  ver["problems"] = @json.Json::array(probs)
+  let usg : Map[String, @json.Json] = Map([])
+  usg["total_clusters"] = jnum(u.total_clusters)
+  usg["allocated_clusters"] = jnum(u.allocated_clusters)
+  usg["free_clusters"] = jnum(u.free_clusters)
+  usg["total_bytes"] = jnum(u.total_bytes)
+  usg["allocated_bytes"] = jnum(u.allocated_bytes)
+  usg["free_bytes"] = jnum(u.free_bytes)
+  let events = vol.timeline() catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  let files : Array[@json.Json] = []
+  for ev in events {
+    if ev.is_dir {
+      continue
+    }
+    let data = if ev.deleted {
+      let e = vol.resolve_deleted(ev.path) catch { _ => continue }
+      vol.recover(e) catch { _ => continue }
+    } else {
+      let e = vol.resolve(ev.path) catch { _ => continue }
+      vol.read_file(e) catch { _ => continue }
+    }
+    let sig = match @util.check_signature(ev.path, data) {
+      @util.Matched => "matched"
+      @util.Mismatch(_) => "mismatch"
+      @util.Unknown => "unknown"
+    }
+    let fm : Map[String, @json.Json] = Map([])
+    fm["path"] = @json.Json::string(ev.path)
+    fm["size"] = jnum(ev.size)
+    fm["deleted"] = @json.Json::boolean(ev.deleted)
+    fm["sha256"] = @json.Json::string(@util.sha256_hex(data))
+    fm["signature"] = @json.Json::string(sig)
+    files.push(@json.Json::object(fm))
+  }
+  let root : Map[String, @json.Json] = Map([])
+  root["geometry"] = @json.Json::object(geom)
+  root["flags"] = @json.Json::object(flags)
+  root["verify"] = @json.Json::object(ver)
+  root["usage"] = @json.Json::object(usg)
+  root["files"] = @json.Json::array(files)
+  let text = @json.Json::object(root).stringify(indent=2)
+  if out == "" {
+    println(text)
+  } else {
+    @fs.write_binary(out, @utf8.encode(text)) catch {
+      e => {
+        println("error: cannot write \{out}: \{e}")
+        return
+      }
+    }
+    println("report written to \{out} (\{files.length()} files)")
+  }
 }
 
 ///|

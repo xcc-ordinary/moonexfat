@@ -65,6 +65,16 @@ jobs:
           moon run cmd/moonexfat --target wasm -- timeline testdata/mini.exfat
           moon run cmd/moonexfat --target wasm -- sigcheck testdata/mini.exfat
           moon run cmd/moonexfat --target wasm -- strings testdata/mini.exfat 6
+          moon run cmd/moonexfat --target wasm -- strings testdata/mini.exfat 4 utf16
+          moon run cmd/moonexfat --target wasm -- deleted testdata/mini.exfat --all
+          moon run cmd/moonexfat --target wasm -- map testdata/mini.exfat SUB/LOST.TXT
+          moon run cmd/moonexfat --target wasm -- extract testdata/mini.exfat --all /tmp/batch_out
+          moon run cmd/moonexfat --target wasm -- recover testdata/mini.exfat --all /tmp/batch_rec
+          moon run cmd/moonexfat --target wasm -- report testdata/mini.exfat /tmp/report.json
+          test "$(stat -c%s /tmp/batch_rec/SUB/LOST.TXT)" = "5"
+          test "$(stat -c%s /tmp/batch_out/DATA.BIN)" = "1200"
+          grep -q '"sha256"' /tmp/report.json
+          grep -q '"consistent": true' /tmp/report.json
           moon run examples/basic --target wasm
 
   cross-validate:

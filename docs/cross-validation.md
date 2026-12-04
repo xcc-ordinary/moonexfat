@@ -207,3 +207,30 @@ Covered by unit tests (mixed resolution, case-insensitivity, intactness,
 listing, timeline) and CI smoke (`deleted SUB`, `recover SUB/LOST.TXT`
 with a 5-byte size assertion). Real-sample results are unchanged:
 18/18 deleted-file recovery, 44 timeline events, volume consistent.
+
+## 0.8.0 self-audit hardening + expansion
+
+A systematic self-audit of every deleted-file code path found one more
+broken-link gap and several missing forensic conveniences; all were fixed
+or added with dedicated regression tests (100 total, wasm + wasm-gc).
+
+- **`map` on deleted files** — `cluster_runs` walked the FAT chain, which
+  is zeroed on deletion, so a deleted file mapped to nothing. Deleted
+  entries now return their contiguous run `[(first_cluster, n)]` (the same
+  assumption `recover` uses); the CLI falls back to deleted resolution.
+  Regression: `GONE` → cluster 11, `SUB/LOST.TXT` → cluster 12.
+- **`deleted --all`** — recursive whole-volume deleted listing with full
+  paths and intact/reused status. Real image: 22 entries (18 files + 4 dirs).
+- **`strings` UTF-16LE mode** — wide-character remnants in unallocated
+  space. Mini fixture hits `WIDE`; real image yields 396 wide strings
+  (vs 14682 ASCII).
+- **Batch `extract --all` / `recover --all`** — recreate the directory
+  tree and dump every live / deleted file. Real image: 18 live files,
+  9306815 bytes total (matches the per-directory usage sum).
+- **`report` JSON export** — geometry, VolumeFlags, verify, usage and
+  per-file SHA-256 + signature in one machine-readable document.
+- **Fuzz coverage extended** — the 300 deterministic mutations now also
+  drive verify / tree / timeline / find / strings / recovery; zero panics.
+
+CI smoke suite grew to 27 checks, including batch-output size assertions
+and JSON report content checks.

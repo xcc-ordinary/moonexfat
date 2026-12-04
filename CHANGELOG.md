@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0 (2026-12-04)
+
+Self-audit hardening + forensic feature expansion (7 new commits).
+
+- **Fixed**: `map` could not locate a deleted file's clusters — it walked
+  the zeroed FAT chain. Deleted entries now map to their contiguous
+  cluster runs (same assumption as `recover`), and the CLI falls back to
+  deleted-path resolution.
+- **Added**: `deleted --all` lists deleted files recursively across the
+  whole volume with full paths and intact/reused status.
+- **Added**: `strings` UTF-16LE extraction mode (`strings IMAGE LEN utf16`)
+  for wide-character remnants in unallocated space.
+- **Added**: `extract --all OUTDIR` / `recover --all OUTDIR` batch modes
+  that recreate the directory tree and dump every live / deleted file.
+- **Added**: `report IMAGE [OUT.json]` — machine-readable JSON forensic
+  report (geometry, VolumeFlags, verify, usage, per-file SHA-256 + signature).
+- **Hardened**: the 300-mutation fuzz suite now exercises every analytic
+  API (verify / tree / timeline / find / strings / recovery), zero panics.
+- 100 tests green on wasm and wasm-gc; CLI smoke suite extended to 27 checks.
+
 ## 0.7.1 (2026-12-04)
 
 Acceptance-feedback fix: complete the accidental-deletion recovery flow.

@@ -182,12 +182,56 @@ pub fn Volume::resolve(
 }
 
 ///|
-/// Like `resolve`, but searches deleted entry sets (for recovery).
+/// Resolve a path for recovery, mixing live and deleted directories:
+/// intermediate components prefer live directories and fall back to
+/// deleted ones; the final component prefers a deleted entry set and
+/// falls back to a live one. This covers the common accident case — a
+/// file individually deleted inside a directory that still exists.
 pub fn Volume::resolve_deleted(
   self : Volume,
   path : String,
 ) -> @entries.FileEntry raise VolumeError {
-  self.resolve_path(path, deleted=true)
+  let parts = split_path(path)
+  guard parts.length() > 0 else {
+    raise PathNotFound(path)
+  }
+  let mut dir : @entries.FileEntry? = None
+  for idx in 0..<parts.length() {
+    let target = self.upcase.upcase_string(parts[idx])
+    let live = self.entries_of(dir, false) catch { _ => [] }
+    let del = self.entries_of(dir, true) catch { _ => [] }
+    let find = fn(listing : Array[@entries.FileEntry]) -> @entries.FileEntry? {
+      for e in listing {
+        if self.upcase.upcase_string(e.name) == target {
+          return Some(e)
+        }
+      }
+      None
+    }
+    let hit = if idx == parts.length() - 1 {
+      match find(del) {
+        Some(e) => Some(e)
+        None => find(live)
+      }
+    } else {
+      match find(live) {
+        Some(e) => Some(e)
+        None => find(del)
+      }
+    }
+    let e = match hit {
+      Some(e) => e
+      None => raise PathNotFound(path)
+    }
+    if idx == parts.length() - 1 {
+      return e
+    }
+    guard e.is_dir() else {
+      raise NotADirectory(parts[idx])
+    }
+    dir = Some(e)
+  }
+  raise PathNotFound(path)
 }
 
 ///|
@@ -236,9 +280,11 @@ fn Volume::entries_of(
       guard e.is_dir() else {
         raise NotADirectory(e.name)
       }
-      if deleted {
+      if deleted && e.deleted {
+        // Deleted directories have zeroed FAT chains: read contiguously.
         self.read_contiguous(e)
       } else {
+        // Live directories keep valid chains (possibly fragmented).
         self.read_entry_data(e)
       }
     }

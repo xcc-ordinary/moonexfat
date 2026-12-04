@@ -252,7 +252,10 @@ fn root_bytes() -> Bytes {
 fn sub_bytes() -> Bytes {
   concat([
     file_set("NESTED.TXT", 0x20, 0x03, 10U, 18L),
-    Bytes::make(416, b'\x00'),
+    // A file individually deleted inside this still-live directory:
+    // the acceptance regression case (data in free cluster 12).
+    deleted_set(file_set("LOST.TXT", 0x20, 0x03, 12U, 5L)),
+    Bytes::make(320, b'\x00'),
   ])
 }
 
@@ -302,6 +305,8 @@ fn mini() -> Bytes {
       nested.at(i - 18432)
     } else if i >= 18944 && i < 18949 {
       "gone\n"[i - 18944].to_int().to_byte() // deleted GONE.TXT data, cluster 11
+    } else if i >= 19456 && i < 19461 {
+      "lost\n"[i - 19456].to_int().to_byte() // deleted SUB/LOST.TXT data, cluster 12
     } else {
       b'\x00'
     }
@@ -783,17 +788,18 @@ test "verify flags PercentInUse disagreeing with the bitmap" {
 test "timeline merges live and deleted entries in timestamp order" {
   let vol = opened()
   let events = vol.timeline() catch { _ => abort("timeline") }
-  // mini fixture: HELLO.TXT, DATA.BIN, SUB, SUB/NESTED.TXT + deleted GONE.TXT
-  assert_eq(events.length(), 5)
+  // HELLO.TXT, DATA.BIN, SUB, SUB/NESTED.TXT + deleted GONE.TXT and
+  // SUB/LOST.TXT (deleted inside the live SUB directory).
+  assert_eq(events.length(), 6)
   let mut deleted = 0
   for ev in events {
     assert_eq(ev.modified.year, 2026)
     if ev.deleted {
       deleted = deleted + 1
-      assert_eq(ev.path, "GONE.TXT")
+      assert_true(ev.path == "GONE.TXT" || ev.path == "SUB/LOST.TXT")
     }
   }
-  assert_eq(deleted, 1)
+  assert_eq(deleted, 2)
   // Ascending timestamp order.
   for i in 1..<events.length() {
     let a = events[i - 1]
@@ -805,13 +811,37 @@ test "timeline merges live and deleted entries in timestamp order" {
 ///|
 test "unallocated_strings finds deleted file remnants in free clusters" {
   let vol = opened()
-  // GONE.TXT ("gone\n") lives in cluster 11, free in the bitmap.
+  // GONE.TXT ("gone\n") in free cluster 11, SUB/LOST.TXT ("lost\n") in 12.
   let hits = vol.unallocated_strings(4)
-  assert_eq(hits.length(), 1)
+  assert_eq(hits.length(), 2)
   assert_eq(hits[0].text, "gone")
   assert_eq(hits[0].cluster, 11U)
   assert_eq(hits[0].offset, 0)
-  // min_len filters the 4-character run out.
+  assert_eq(hits[1].text, "lost")
+  assert_eq(hits[1].cluster, 12U)
+  // min_len filters the 4-character runs out.
   let none = vol.unallocated_strings(5)
   assert_eq(none.length(), 0)
+}
+
+///|
+test "recover a file individually deleted inside a still-live directory" {
+  let vol = opened()
+  // SUB is live; LOST.TXT was deleted inside it. Mixed resolution must
+  // walk the live parent and find the deleted leaf (case-insensitive).
+  let e = vol.resolve_deleted("sub/lost.txt") catch { _ => abort("resolve") }
+  assert_eq(e.name, "LOST.TXT")
+  assert_eq(e.deleted, true)
+  assert_eq(vol.deleted_intact(e), true)
+  let data = vol.recover(e) catch { _ => abort("recover") }
+  assert_eq(data.length(), 5)
+  assert_eq(data, b"lost\n")
+  // Listing deleted sets inside the live directory works too.
+  let sub = vol.resolve("SUB") catch { _ => abort("sub") }
+  let del = vol.list_deleted_dir(sub) catch { _ => abort("list") }
+  assert_eq(del.length(), 1)
+  assert_eq(del[0].name, "LOST.TXT")
+  // Root-level deleted recovery still works.
+  let gone = vol.resolve_deleted("GONE.TXT") catch { _ => abort("gone") }
+  assert_eq(vol.recover(gone) catch { _ => abort("gone data") }, b"gone\n")
 }

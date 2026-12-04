@@ -26,13 +26,15 @@ fn ts_key(d : @entries.DateTime, ten_ms : Int) -> Int64 {
 
 ///|
 /// All live entries (via the directory tree) plus all deleted entry sets
-/// found in the root and inside deleted directories, sorted ascending by
-/// modification timestamp (path as tie-breaker). Deleted directories are
-/// walked best-effort: their clusters may have been reused, in which case
-/// the listing is skipped rather than raised.
+/// found in the root, inside live directories (the common single-file
+/// accidental deletion) and inside deleted directories, sorted ascending
+/// by modification timestamp (path as tie-breaker). Deleted directories
+/// are walked best-effort: their clusters may have been reused, in which
+/// case the listing is skipped rather than raised.
 pub fn Volume::timeline(self : Volume) -> Array[TimelineEvent] raise VolumeError {
   let out : Array[TimelineEvent] = []
-  for (p, e) in self.tree() {
+  let live = self.tree()
+  for (p, e) in live {
     out.push({
       path: p,
       modified: e.modified,
@@ -43,6 +45,12 @@ pub fn Volume::timeline(self : Volume) -> Array[TimelineEvent] raise VolumeError
     })
   }
   let stack : Array[(@entries.FileEntry?, String, Int)] = [(None, "", 0)]
+  // Also scan deleted sets inside every live directory.
+  for (p, e) in live {
+    if e.is_dir() {
+      stack.push((Some(e), p, 0))
+    }
+  }
   while stack.length() > 0 {
     let (dir, prefix, depth) = match stack.pop() {
       Some(t) => t

@@ -31,6 +31,44 @@ pub fn VolumeError::message(Self) -> String
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct DiffEntry {
+  path : String
+  kind : DiffKind
+  old_size : Int64
+  new_size : Int64
+  old_sha256 : String
+  new_sha256 : String
+}
+pub impl Show for DiffEntry
+
+#derive(Eq, @debug.Debug)
+pub enum DiffKind {
+  Added
+  Removed
+  Changed
+}
+pub fn DiffKind::label(Self) -> String
+pub impl Show for DiffKind
+
+#derive(Eq, @debug.Debug)
+pub struct DiffReport {
+  added : Int32
+  removed : Int32
+  changed : Int32
+  unchanged : Int32
+  entries : Array[DiffEntry]
+}
+pub impl Show for DiffReport
+
+#derive(Eq, @debug.Debug)
+pub struct SnapshotFile {
+  path : String
+  size : Int64
+  sha256 : String
+}
+pub impl Show for SnapshotFile
+
+#derive(Eq, @debug.Debug)
 pub struct StringHit {
   cluster : UInt32
   offset : Int32
@@ -85,6 +123,7 @@ pub struct Volume {
 pub fn Volume::cluster_chain(Self, UInt32) -> Array[UInt32] raise VolumeError
 pub fn Volume::cluster_runs(Self, @entries.FileEntry) -> Array[(UInt32, Int32)] raise VolumeError
 pub fn Volume::deleted_intact(Self, @entries.FileEntry) -> Bool
+pub fn Volume::diff(Self, Self) -> DiffReport raise VolumeError
 pub fn Volume::find(Self, String) -> Array[(String, @entries.FileEntry)] raise VolumeError
 pub fn Volume::list_deleted_dir(Self, @entries.FileEntry) -> Array[@entries.FileEntry] raise VolumeError
 pub fn Volume::list_deleted_root(Self) -> Array[@entries.FileEntry] raise VolumeError
@@ -96,6 +135,7 @@ pub fn Volume::read_file(Self, @entries.FileEntry) -> Bytes raise VolumeError
 pub fn Volume::recover(Self, @entries.FileEntry) -> Bytes raise VolumeError
 pub fn Volume::resolve(Self, String) -> @entries.FileEntry raise VolumeError
 pub fn Volume::resolve_deleted(Self, String) -> @entries.FileEntry raise VolumeError
+pub fn Volume::snapshot(Self) -> Array[SnapshotFile] raise VolumeError
 pub fn Volume::timeline(Self) -> Array[TimelineEvent] raise VolumeError
 pub fn Volume::tree(Self) -> Array[(String, @entries.FileEntry)] raise VolumeError
 pub fn Volume::unallocated_strings(Self, Int32) -> Array[StringHit]

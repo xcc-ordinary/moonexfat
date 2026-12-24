@@ -37,3 +37,31 @@ pub impl Show for TimelineEvent with fn to_string(self) {
 pub impl Show for StringHit with fn to_string(self) {
   "StringHit { cluster: \{self.cluster}, offset: \{self.offset}, text: \{self.text} }"
 }
+
+///|
+/// Human-readable rendering of one snapshot manifest row.
+pub impl Show for SnapshotFile with fn to_string(self) {
+  "SnapshotFile { path: \{self.path}, size: \{self.size}, sha256: \{self.sha256} }"
+}
+
+///|
+/// Human-readable rendering of a difference kind.
+pub impl Show for DiffKind with fn to_string(self) {
+  self.label()
+}
+
+///|
+/// Human-readable rendering of one difference.
+pub impl Show for DiffEntry with fn to_string(self) {
+  "DiffEntry { path: \{self.path}, kind: \{self.kind}, " +
+  "old_size: \{self.old_size}, new_size: \{self.new_size}, " +
+  "old_sha256: \{self.old_sha256}, new_sha256: \{self.new_sha256} }"
+}
+
+///|
+/// Human-readable rendering of a diff summary.
+pub impl Show for DiffReport with fn to_string(self) {
+  "DiffReport { added: \{self.added}, removed: \{self.removed}, " +
+  "changed: \{self.changed}, unchanged: \{self.unchanged}, " +
+  "entries: \{self.entries.length()} }"
+}

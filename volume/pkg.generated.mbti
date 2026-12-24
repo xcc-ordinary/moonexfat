@@ -48,6 +48,7 @@ pub enum DiffKind {
   Changed
 }
 pub fn DiffKind::label(Self) -> String
+pub fn DiffKind::symbol(Self) -> String
 pub impl Show for DiffKind
 
 #derive(Eq, @debug.Debug)

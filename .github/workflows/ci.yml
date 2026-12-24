@@ -75,6 +75,15 @@ jobs:
           test "$(stat -c%s /tmp/batch_out/DATA.BIN)" = "1200"
           grep -q '"sha256"' /tmp/report.json
           grep -q '"consistent": true' /tmp/report.json
+          moon run cmd/moonexfat --target wasm -- diff testdata/mini.exfat testdata/mini.exfat | tee /tmp/diff_self.txt
+          grep -q '0 added, 0 removed, 0 changed, 3 unchanged' /tmp/diff_self.txt
+          cp testdata/mini.exfat /tmp/mini_mod.exfat
+          printf 'Z' | dd of=/tmp/mini_mod.exfat bs=1 seek=16384 count=1 conv=notrunc status=none
+          printf '\005' | dd of=/tmp/mini_mod.exfat bs=1 seek=14432 count=1 conv=notrunc status=none
+          moon run cmd/moonexfat --target wasm -- diff testdata/mini.exfat /tmp/mini_mod.exfat | tee /tmp/diff_mod.txt
+          grep -q '0 added, 1 removed, 1 changed, 1 unchanged' /tmp/diff_mod.txt
+          grep -q '^~ DATA.BIN' /tmp/diff_mod.txt
+          grep -q '^- HELLO.TXT' /tmp/diff_mod.txt
           moon run examples/basic --target wasm
 
   cross-validate:

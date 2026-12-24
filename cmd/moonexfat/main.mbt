@@ -123,6 +123,12 @@ fn main {
       } else {
         println("report: need an image file path")
       }
+    "diff" =>
+      if args.length() >= 4 {
+        diff_cli(args[2], args[3])
+      } else {
+        println("diff: need two image file paths")
+      }
     "strings" =>
       if args.length() >= 3 {
         strings_cli(
@@ -187,6 +193,9 @@ fn print_usage() -> Unit {
   println("  moonexfat report IMAGE [OUT.json]")
   println("      Machine-readable forensic report (geometry, verify,")
   println("      usage, per-file SHA-256 and signature).")
+  println("  moonexfat diff OLD_IMAGE NEW_IMAGE")
+  println("      Compare two acquisitions of a volume: files added, removed")
+  println("      or changed (size and SHA-256), matched case-insensitively.")
 }
 
 ///|
@@ -333,6 +342,38 @@ async fn open_volume(path : String) -> @volume.Volume? {
     }
   }
   Some(vol)
+}
+
+///|
+/// Compare two acquisitions of a volume: one line per added ('+'),
+/// removed ('-') or changed ('~') file, followed by a summary line.
+async fn diff_cli(old_path : String, new_path : String) -> Unit {
+  let old = match open_volume(old_path) {
+    Some(v) => v
+    None => return
+  }
+  let new = match open_volume(new_path) {
+    Some(v) => v
+    None => return
+  }
+  let report = @volume.Volume::diff(old, new) catch {
+    e => {
+      println("error: \{e.message()}")
+      return
+    }
+  }
+  for d in report.entries {
+    println("\{d.kind.symbol()} \{d.path}  size \{d.old_size} -> \{d.new_size}")
+    if d.old_sha256 != "" {
+      println("    old sha256 \{d.old_sha256}")
+    }
+    if d.new_sha256 != "" {
+      println("    new sha256 \{d.new_sha256}")
+    }
+  }
+  println(
+    "\{report.added} added, \{report.removed} removed, \{report.changed} changed, \{report.unchanged} unchanged",
+  )
 }
 
 ///|

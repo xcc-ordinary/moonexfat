@@ -81,6 +81,16 @@ pub fn DiffKind::label(self : DiffKind) -> String {
 }
 
 ///|
+/// One-character marker for compact listings: '+', '-' or '~'.
+pub fn DiffKind::symbol(self : DiffKind) -> String {
+  match self {
+    Added => "+"
+    Removed => "-"
+    Changed => "~"
+  }
+}
+
+///|
 #derive(Debug, Eq)
 pub struct DiffEntry {
   path : String

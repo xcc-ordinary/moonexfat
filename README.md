@@ -66,6 +66,12 @@ NTFS + ext4 ([moonfs][moonfs]) and ISO 9660 ([mooniso][mooniso]) parsers —
   `deleted --all` lists deleted files recursively across the whole volume.
 - ✅ **Deleted-file cluster mapping**: `map` resolves deleted files to
   their contiguous cluster runs (FAT entries are zeroed on deletion).
+- ✅ **Snapshot manifests & image diff**: `Volume::snapshot` lists every
+  live file with its size and SHA-256 digest, and `Volume::diff` compares
+  two acquisitions of a volume into added / removed / changed entries —
+  matched case-insensitively through each volume's up-case table and
+  sorted by path, so a chain-of-custody comparison is reproducible
+  (`diff` CLI subcommand).
 - ✅ **VolumeFlags decoding** (ActiveFat / VolumeDirty / MediaFailure).
 - ✅ **Fuzzing**: 300 deterministic mutations (byte flips, targeted
   metadata corruption, truncations) exercised across **every** read and
@@ -99,6 +105,8 @@ let entries = vol.list_root()
 let entry = vol.resolve("photos/img_0001.jpg")     // case-insensitive
 let data = vol.read_file(entry)
 let report = vol.verify()                          // FAT/bitmap consistency
+let manifest = vol.snapshot()                      // path, size, SHA-256 per file
+let delta = @volume.Volume::diff(before, vol)      // added / removed / changed
 ```
 
 A complete runnable sample lives in [`examples/basic`](examples/basic):
@@ -137,6 +145,19 @@ moon run cmd/moonexfat --target wasm -- deleted testdata/mini.exfat --all
 moon run cmd/moonexfat --target wasm -- extract testdata/mini.exfat --all out_dir
 moon run cmd/moonexfat --target wasm -- recover testdata/mini.exfat --all rec_dir
 moon run cmd/moonexfat --target wasm -- report testdata/mini.exfat report.json
+moon run cmd/moonexfat --target wasm -- diff before.exfat after.exfat
+```
+
+`diff` output (one line per added `+`, removed `-` or changed `~` file,
+then a summary):
+
+```
+~ DATA.BIN  size 1200 -> 1200
+    old sha256 27dd43e8c516b70a84c9d8f18aa77112f5acf4df685ecd7de556dbe989739ced
+    new sha256 fa9d405fa4205ec2f2b3fba264c7b304bf902d075f9a11cfdcd4e13989946a27
+- HELLO.TXT  size 27 -> 0
+    old sha256 e1bc749fdff5b64bef700347c76f9f37a275029b756cf0d931eae036fc73733a
+0 added, 1 removed, 1 changed, 1 unchanged
 ```
 
 All commands accept raw volumes **and** full disk images (MBR/GPT).

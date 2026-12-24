@@ -33,6 +33,7 @@ pub enum SigResult {
   Mismatch(String)
   Unknown
 }
+pub impl Show for SigResult
 
 // Type aliases
 

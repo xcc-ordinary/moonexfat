@@ -1,0 +1,23 @@
+import {
+  "xcc-ordinary/moonexfat/volume",
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+  "xcc-ordinary/moonexfat/boot",
+  "xcc-ordinary/moonexfat/fat",
+  "xcc-ordinary/moonexfat/bitmap",
+  "xcc-ordinary/moonexfat/entries",
+  "xcc-ordinary/moonexfat/disk",
+  "xcc-ordinary/moonexfat/util",
+} for "test"
+
+options(
+  "allow-experimental-packages": true,
+)
+
+// The black-box tests read the on-disk fixture through `async/fs`, which
+// has no wasm-gc implementation; wasm and native are covered.
+supported_targets = "-all+native+wasm"

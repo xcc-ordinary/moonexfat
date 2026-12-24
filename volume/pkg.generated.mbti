@@ -36,6 +36,7 @@ pub struct StringHit {
   offset : Int32
   text : String
 }
+pub impl Show for StringHit
 
 #derive(Eq, @debug.Debug)
 pub struct TimelineEvent {
@@ -46,6 +47,7 @@ pub struct TimelineEvent {
   is_dir : Bool
   deleted : Bool
 }
+pub impl Show for TimelineEvent
 
 #derive(Eq, @debug.Debug)
 pub struct UsageReport {
@@ -57,6 +59,7 @@ pub struct UsageReport {
   allocated_bytes : Int64
   free_bytes : Int64
 }
+pub impl Show for UsageReport
 
 #derive(Eq, @debug.Debug)
 pub struct VerifyReport {
@@ -67,6 +70,7 @@ pub struct VerifyReport {
   percent_in_use_ok : Bool
   problems : Array[String]
 }
+pub impl Show for VerifyReport
 
 #derive(Eq, @debug.Debug)
 pub struct Volume {

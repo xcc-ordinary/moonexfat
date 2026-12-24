@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "xcc-ordinary/moonexfat/integration"
+
+import {
+  "xcc-ordinary/moonexfat/volume",
+}
+
+// Values
+pub fn summarize(@volume.Volume) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

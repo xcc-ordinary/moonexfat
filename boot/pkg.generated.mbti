@@ -47,6 +47,7 @@ pub enum BackupStatus {
   Absent
   Invalid(String)
 }
+pub impl Show for BackupStatus
 
 #derive(Eq, @debug.Debug)
 pub struct BootRegion {
@@ -77,6 +78,7 @@ pub struct VolumeFlagsInfo {
   volume_dirty : Bool
   media_failure : Bool
 }
+pub impl Show for VolumeFlagsInfo
 
 // Type aliases
 

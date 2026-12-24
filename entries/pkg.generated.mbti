@@ -46,6 +46,7 @@ pub struct DateTime {
   minute : Int32
   second : Int32
 }
+pub impl Show for DateTime
 
 #derive(Eq, @debug.Debug)
 pub struct FileEntry {
@@ -64,6 +65,7 @@ pub struct FileEntry {
   utc_offset_minutes : Int32?
 }
 pub fn FileEntry::is_dir(Self) -> Bool
+pub impl Show for FileEntry
 
 #derive(Eq, @debug.Debug)
 pub struct SpecialEntry {

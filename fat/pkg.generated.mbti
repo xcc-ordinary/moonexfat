@@ -28,6 +28,7 @@ pub enum FatEntry {
   EndOfChain
   Reserved(UInt32)
 }
+pub impl Show for FatEntry
 
 #derive(Eq, @debug.Debug)
 pub struct FatView {

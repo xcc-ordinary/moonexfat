@@ -23,6 +23,7 @@ pub struct Partition {
   lba_count : Int64
   kind : String
 }
+pub impl Show for Partition
 
 // Type aliases
 

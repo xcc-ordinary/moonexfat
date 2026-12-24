@@ -28,8 +28,15 @@ fn find_entry(dir : Bytes, entry_type : Int) -> Int? {
     if t == entry_type {
       return Some(i)
     }
-    if t == 0x85 {
-      i = i + 32 * (1 + dir.at(i + 1).to_int())
+    // File entry sets (0x85) and vendor-extension sets (0xA0..0xBF) are
+    // followed by SecondaryCount secondary entries. Skip the whole set so
+    // a secondary entry can never be mistaken for a metadata entry.
+    if t == 0x85 || (t >= 0xA0 && t <= 0xBF) {
+      let total = 32 * (1 + dir.at(i + 1).to_int())
+      if i + total > dir.length() {
+        break
+      }
+      i = i + total
     } else {
       i = i + 32
     }

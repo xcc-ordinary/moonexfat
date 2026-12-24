@@ -103,3 +103,32 @@ jobs:
 
       - name: Cross-validate against real mkfs.exfat image (18 files)
         run: bash scripts/cross-validate.sh
+
+  consumer:
+    name: Consumer install (published package)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Install the released package into a fresh project and run it
+        run: |
+          moon new consumer
+          cd consumer
+          # Pinned to the released version; bump it at each release.
+          moon add xcc-ordinary/moonexfat@0.9.0
+          cp ../scripts/consumer/main.mbt cmd/main/main.mbt
+          cp ../scripts/consumer/moon.pkg.template cmd/main/moon.pkg
+          cp ../testdata/mini.exfat .
+          moon run cmd/main --target wasm | tee /tmp/consumer.txt
+          grep -q 'root entries: 3' /tmp/consumer.txt
+          grep -q 'nested bytes: 18' /tmp/consumer.txt
+          grep -q 'verify files: 3 dirs: 1' /tmp/consumer.txt
+          grep -q 'manifest files: 3' /tmp/consumer.txt
+          grep -q 'diff unchanged: 3' /tmp/consumer.txt
+          grep -q 'recovered bytes: 5' /tmp/consumer.txt

@@ -226,7 +226,14 @@ Read-only parsing only; no formatting, no writing, no block-device access.
 - `moon bench --target wasm` — micro-benchmarks.
 - `bash scripts/cross-validate.sh` — downloads a public real exFAT image
   (Debian forensics-samples, MIT) and compares every extracted file with
-  the upstream original by SHA-256; runs in CI on every push.
+  the upstream original by SHA-256; runs in CI on every push. It also
+  diffs the sample against itself and against a copy with one byte flipped
+  inside a live file, and asserts that the reported snapshot digest equals
+  the SHA-256 of the upstream original.
+- CI additionally installs the **published** package into a fresh
+  `moon new` project and runs `scripts/consumer/main.mbt` against
+  `testdata/mini.exfat`, so the released tarball — not just the working
+  tree — is verified on every push.
 
 ## Originality & references
 

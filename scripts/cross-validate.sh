@@ -122,4 +122,40 @@ for f in $DELETED_FILES; do
 done
 echo "== $rok recovered & matched, $rfail failed =="
 
-[ "$fail" -eq 0 ] && [ "$rfail" -eq 0 ]
+echo "== snapshot diff =="
+dfail=0
+moon run cmd/moonexfat --target wasm -- diff "$WORK/real.exfat" "$WORK/real.exfat" > "$WORK/diff_self.txt"
+cat "$WORK/diff_self.txt"
+grep -q '0 added, 0 removed, 0 changed, 18 unchanged' "$WORK/diff_self.txt" || dfail=$((dfail+1))
+
+# Flip one byte inside a live file's first cluster: the diff must report
+# exactly that file as changed, and its snapshot digest must equal the
+# SHA-256 of the upstream original.
+FIRST=$(moon run cmd/moonexfat --target wasm -- map "$WORK/real.exfat" pic1/debian_logo.png |
+  sed -n 's/.*run(s): \([0-9][0-9]*\).*/\1/p')
+INSPECT=$(moon run cmd/moonexfat --target wasm -- inspect "$WORK/real.exfat")
+HEAP=$(printf '%s\n' "$INSPECT" | sed -n 's/.*cluster heap offset: *\([0-9][0-9]*\).*/\1/p')
+SSIZE=$(printf '%s\n' "$INSPECT" | sed -n 's/.*sector size *: *\([0-9][0-9]*\).*/\1/p')
+CSIZE=$(printf '%s\n' "$INSPECT" | sed -n 's/.*cluster size *: *\([0-9][0-9]*\).*/\1/p')
+: "${FIRST:?could not parse the first cluster from map output}"
+: "${HEAP:?could not parse the cluster heap offset}"
+: "${SSIZE:?could not parse the sector size}"
+: "${CSIZE:?could not parse the cluster size}"
+OFFSET=$(( HEAP * SSIZE + (FIRST - 2) * CSIZE ))
+cp "$WORK/real.exfat" "$WORK/real_mod.exfat"
+printf 'X' | dd of="$WORK/real_mod.exfat" bs=1 seek="$OFFSET" count=1 conv=notrunc status=none
+moon run cmd/moonexfat --target wasm -- diff "$WORK/real.exfat" "$WORK/real_mod.exfat" > "$WORK/diff_mod.txt"
+cat "$WORK/diff_mod.txt"
+grep -q '0 added, 0 removed, 1 changed, 17 unchanged' "$WORK/diff_mod.txt" || dfail=$((dfail+1))
+grep -q '^~ pic1/debian_logo.png' "$WORK/diff_mod.txt" || dfail=$((dfail+1))
+
+curl -fsSL "$RAW/pic1/debian_logo.png" -o "$WORK/logo.png"
+if grep -q "old sha256 $(sha256sum "$WORK/logo.png" | cut -d' ' -f1)" "$WORK/diff_mod.txt"; then
+  echo "DIGEST-OK  pic1/debian_logo.png snapshot digest matches the upstream original"
+else
+  echo "DIGEST-MISMATCH  pic1/debian_logo.png"
+  dfail=$((dfail+1))
+fi
+echo "== diff checks failed: $dfail =="
+
+[ "$fail" -eq 0 ] && [ "$rfail" -eq 0 ] && [ "$dfail" -eq 0 ]

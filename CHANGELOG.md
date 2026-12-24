@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.0 (2026-12-24)
+
+Acceptance hardening: black-box integration tests, error-path coverage,
+a vendor-entry-set parsing fix and image diffing.
+
+- **Added**: `integration/` — a black-box package that consumes only the
+  published API (no internal imports) and drives the library end to end:
+  geometry, listing, case-insensitive resolution, structured error
+  messages, file content against independent SHA-256 vectors,
+  verify / usage, accidental-deletion recovery, timeline / tree / find,
+  ASCII + UTF-16LE strings, boot / backup / flags and disk containers.
+- **Added**: `Show` renderings for the public result types (`FileEntry`,
+  `BootRegion`, `Partition`, `VerifyReport`, `UsageReport`,
+  `TimelineEvent`, `StringHit`, `SnapshotFile`, `DiffEntry`,
+  `DiffReport`, and the error types), so `println("\{x}")` works for
+  library consumers.
+- **Added**: `Volume::snapshot` (path, size and SHA-256 of every live
+  file) and `Volume::diff` — two acquisitions of a volume compared into
+  added / removed / changed entries, matched case-insensitively through
+  each volume's up-case table and sorted by path; new
+  `diff OLD_IMAGE NEW_IMAGE` CLI subcommand.
+- **Fixed**: `find_entry` could mistake a vendor-extension secondary
+  entry (0xA0..0xBF entry sets) for a bitmap / up-case / volume-label
+  metadata entry; such sets are now skipped as a whole.
+- **Hardened**: 21 new error-path and boundary tests driven by the
+  coverage report — every `FatError` / `BitmapError` / `UpcaseError` /
+  `BootError` / `EntriesError` message, malformed GPT headers and
+  truncated entry arrays, out-of-range clusters, negative and oversized
+  `DataLength`, reused clusters behind deleted entries, metadata-length
+  mismatches, container-detection failures, the 256-character string-run
+  cap, and UTF-16 surrogate-pair names against an independently computed
+  NameHash vector (`0x6A68` for `A😀B`).
+- 152 tests green on wasm (142 on wasm-gc), 0 warnings; 20 CLI
+  subcommands; CI smoke suite extended with diff checks.
+
 ## 0.8.0 (2026-12-04)
 
 Self-audit hardening + forensic feature expansion (7 new commits).

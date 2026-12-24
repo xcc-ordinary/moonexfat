@@ -234,3 +234,46 @@ or added with dedicated regression tests (100 total, wasm + wasm-gc).
 
 CI smoke suite grew to 27 checks, including batch-output size assertions
 and JSON report content checks.
+
+## 0.9.0 acceptance hardening: black-box tests, error paths, image diff
+
+- **Black-box `integration/` package** — consumes only the published API
+  (no internal imports) and drives the library end to end on
+  `testdata/mini.exfat`: geometry, listing, case-insensitive resolution
+  (including a leading slash), structured error messages, file content
+  against independently computed SHA-256 vectors, verify / usage,
+  accidental-deletion recovery, timeline / tree / find, ASCII and
+  UTF-16LE strings, boot / backup / flags and disk containers.
+- **Coverage-driven error-path tests** — 21 new white-box tests cover every
+  `FatError` / `BitmapError` / `UpcaseError` / `BootError` / `EntriesError`
+  message, malformed GPT headers, truncated entry arrays, out-of-range
+  clusters, negative and oversized `DataLength`, reused clusters behind
+  deleted entries, metadata-length mismatches, container-detection
+  failures and the 256-character string-run cap. UTF-16 surrogate-pair
+  names are checked against an independently computed NameHash vector
+  (`0x6A68` for `A😀B`).
+- **Vendor entry-set fix** — `find_entry` skipped only 0x85 entry sets, so a
+  vendor-extension secondary entry (0xA0..0xBF) could be mistaken for a
+  bitmap / up-case / volume-label metadata entry. Such sets are now
+  skipped as a whole.
+- **Snapshot manifests and image diff** — `Volume::snapshot` (path, size
+  and SHA-256 of every live file) and `Volume::diff` (added / removed /
+  changed, matched case-insensitively, sorted by path), plus the `diff`
+  CLI subcommand.
+
+Cross-validation on the real Debian sample now also covers diffing:
+
+```
+$ moonexfat diff real.exfat real.exfat
+0 added, 0 removed, 0 changed, 18 unchanged
+$ # one byte flipped inside pic1/debian_logo.png's first cluster
+$ moonexfat diff real.exfat real_mod.exfat
+~ pic1/debian_logo.png  size 1734 -> 1734
+    old sha256 bdfc92b4d89e37681003a7cc34bd7a0b3fc2aab780fe523f05b355bf25abb335
+    new sha256 ba191400cdde549314fc44565a0bfb26b04c32208edcb174155ff1eac4cdcc33
+0 added, 0 removed, 1 changed, 17 unchanged
+```
+
+The reported `old sha256` equals the SHA-256 of the upstream original
+file, so the manifest digest is validated against ground truth instead of
+only against itself; `scripts/cross-validate.sh` asserts this in CI.

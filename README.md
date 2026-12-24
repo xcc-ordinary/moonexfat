@@ -9,7 +9,7 @@ The MoonBit ecosystem already has FAT12/16/32 ([moonfat][moonfat]),
 NTFS + ext4 ([moonfs][moonfs]) and ISO 9660 ([mooniso][mooniso]) parsers —
 **exFAT was the missing member of the family.** moonexfat fills that gap.
 
-## Status (v0.8.0 — parser complete + forensics toolkit)
+## Status (v0.9.0 — parser complete + forensics toolkit)
 
 - ✅ **Main Boot Sector parsing** with spec-level validation: JumpBoot,
   `EXFAT   ` signature, MustBeZero region, sector/cluster shift ranges,
@@ -79,10 +79,12 @@ NTFS + ext4 ([moonfs][moonfs]) and ISO 9660 ([mooniso][mooniso]) parsers —
   zero panics.
 - ✅ **Benchmarks**: `moon bench` suite (open ≈ 23 µs, list ≈ 3 µs,
   chained 1200 B read ≈ 7 µs on wasm).
-- ✅ 100 tests green on `wasm` and `wasm-gc`; checksum tests assert
-  **independently computed vectors** (`0x829BD81D`, `0x46987370`,
-  `0x88E38EE3`, set checksum `0x357E`, name hashes `0x3046` / `0x6A4A`),
-  not self-consistent ones.
+- ✅ 152 tests green on `wasm` (142 on `wasm-gc`), including a
+  black-box `integration/` package that uses only the published API;
+  checksum tests assert **independently computed vectors**
+  (`0x829BD81D`, `0x46987370`, `0x88E38EE3`, set checksum `0x357E`,
+  name hashes `0x3046` / `0x6A4A` / `0x6A68`, SHA-256 of every fixture
+  file), not self-consistent ones.
 
 ## Install
 
@@ -120,7 +122,7 @@ moon run examples/basic --target wasm -- your.exfat
 
 ```sh
 moon update
-moon test --target wasm          # 100 tests
+moon test --target wasm          # 152 tests
 moon run cmd/moonexfat --target wasm -- inspect testdata/mini.exfat
 moon run cmd/moonexfat --target wasm -- chain testdata/mini.exfat 6
 moon run cmd/moonexfat --target wasm -- ls testdata/mini.exfat
@@ -219,7 +221,8 @@ Read-only parsing only; no formatting, no writing, no block-device access.
 
 ## Verification
 
-- `moon test --target wasm` / `--target wasm-gc` — 100 tests incl. fuzzing.
+- `moon test --target wasm` / `--target wasm-gc` — 152 / 142 tests incl.
+  fuzzing and black-box integration.
 - `moon bench --target wasm` — micro-benchmarks.
 - `bash scripts/cross-validate.sh` — downloads a public real exFAT image
   (Debian forensics-samples, MIT) and compares every extracted file with
